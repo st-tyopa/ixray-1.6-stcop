@@ -25,7 +25,7 @@ void CUIXInventoryItem::Draw()
 {
     if (m_pItemBrush != nullptr)
     {
-        m_pItemBrush->Render(GetRect(), m_renderTransform);
+        m_pItemBrush->Render(GetRenderRect(), m_renderTransform);
     }
 }
 

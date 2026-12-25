@@ -93,54 +93,60 @@ void CUIXBrush::Render(const xr_rect_f& drawRect, const FUIXRenderTransform& ren
     }
     if (m_drawType == EUIXDrawType::border || m_drawType == EUIXDrawType::box) // draw frame
     {
+        // Real per-piece thickness (not the center tile's size) so corners/edges/center
+        // meet without gaps or overlaps; see the fsimilar checks in CreateFrameShader.
+        const float leftWidth    = m_frameLeftTopRect.width();
+        const float rightWidth   = m_frameRightTopRect.width();
+        const float topHeight    = m_frameLeftTopRect.height();
+        const float bottomHeight = m_frameLeftBottomRect.height();
+
         UIRender->SetShader			(*m_frameLeftTop);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x1, drawRect.y1, drawRect.x1 + m_size.x, drawRect.y1 + m_size.y }, renderTransform);
+        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x1, drawRect.y1, drawRect.x1 + leftWidth, drawRect.y1 + topHeight }, renderTransform);
         UIRender->FlushPrimitive	();
-        
+
         UIRender->SetShader			(*m_frameLeftBottom);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x1, drawRect.y2 - m_size.y, drawRect.x1 + m_size.x, drawRect.y2 }, renderTransform);
+        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x1, drawRect.y2 - bottomHeight, drawRect.x1 + leftWidth, drawRect.y2 }, renderTransform);
         UIRender->FlushPrimitive	();
-        
+
         UIRender->SetShader			(*m_frameRightTop);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x2 - m_size.x, drawRect.y1, drawRect.x2, drawRect.y1 + m_size.y }, renderTransform);
+        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x2 - rightWidth, drawRect.y1, drawRect.x2, drawRect.y1 + topHeight }, renderTransform);
         UIRender->FlushPrimitive	();
-        
+
         UIRender->SetShader			(*m_frameRightBottom);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x2 - m_size.x, drawRect.y2 - m_size.y, drawRect.x2, drawRect.y2 }, renderTransform);
+        RenderInternal				(EUIXTiling::none, xr_rect_f{ drawRect.x2 - rightWidth, drawRect.y2 - bottomHeight, drawRect.x2, drawRect.y2 }, renderTransform);
         UIRender->FlushPrimitive	();
 
         UIRender->SetShader			(*m_frameLeft);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::vertical, xr_rect_f{ drawRect.x1, drawRect.y1 + m_size.y, drawRect.x1 + m_size.x, drawRect.y2 - m_size.y }, renderTransform);
+        RenderInternal				(EUIXTiling::vertical, xr_rect_f{ drawRect.x1, drawRect.y1 + topHeight, drawRect.x1 + leftWidth, drawRect.y2 - bottomHeight }, renderTransform);
         UIRender->FlushPrimitive	();
-        
+
         UIRender->SetShader			(*m_frameRight);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::vertical, xr_rect_f{ drawRect.x2 - m_size.x, drawRect.y1 + m_size.y, drawRect.x2, drawRect.y2 - m_size.y }, renderTransform);
+        RenderInternal				(EUIXTiling::vertical, xr_rect_f{ drawRect.x2 - rightWidth, drawRect.y1 + topHeight, drawRect.x2, drawRect.y2 - bottomHeight }, renderTransform);
         UIRender->FlushPrimitive	();
-        
+
         UIRender->SetShader			(*m_frameTop);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::horizontal, xr_rect_f{ drawRect.x1 + m_size.x, drawRect.y1, drawRect.x2 - m_size.x, drawRect.y1 + m_size.y }, renderTransform);
+        RenderInternal				(EUIXTiling::horizontal, xr_rect_f{ drawRect.x1 + leftWidth, drawRect.y1, drawRect.x2 - rightWidth, drawRect.y1 + topHeight }, renderTransform);
         UIRender->FlushPrimitive	();
-        
+
         UIRender->SetShader			(*m_frameBottom);
         UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::horizontal, xr_rect_f{ drawRect.x1 + m_size.x, drawRect.y2 - m_size.y, drawRect.x2 - m_size.x, drawRect.y2 }, renderTransform);
+        RenderInternal				(EUIXTiling::horizontal, xr_rect_f{ drawRect.x1 + leftWidth, drawRect.y2 - bottomHeight, drawRect.x2 - rightWidth, drawRect.y2 }, renderTransform);
         UIRender->FlushPrimitive	();
-    }
-    
-    
-    if (m_drawType == EUIXDrawType::box)
-    {
-        UIRender->SetShader			(*m_shader);
-        UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
-        RenderInternal				(EUIXTiling::both, xr_rect_f{ drawRect.x1 + m_size.x, drawRect.y1 + m_size.y, drawRect.x2 - m_size.x, drawRect.y2 - m_size.y }, renderTransform);
-        UIRender->FlushPrimitive	();
+
+        if (m_drawType == EUIXDrawType::box)
+        {
+            UIRender->SetShader			(*m_shader);
+            UIRender->StartPrimitive	(6, IUIRender::ptTriList, IUIRender::pttTL);
+            RenderInternal				(EUIXTiling::both, xr_rect_f{ drawRect.x1 + leftWidth, drawRect.y1 + topHeight, drawRect.x2 - rightWidth, drawRect.y2 - bottomHeight }, renderTransform);
+            UIRender->FlushPrimitive	();
+        }
     }
 }
 
@@ -178,8 +184,8 @@ void CUIXBrush::RenderUIDebugProperties()
         }   
     }
 
-    const char* drawTypeNames[] = { 
-        "Image", "Border", "Box"
+    const char* drawTypeNames[] = {
+        "Image", "Border", "Box", "None"
     };
     int current_drawType = (int)m_drawType;
     if (ImGui::Combo("Draw type", &current_drawType, drawTypeNames, IM_ARRAYSIZE(drawTypeNames)))
@@ -313,31 +319,42 @@ void CUIXBrush::CreateFrameShader(shared_str const& textureName, shared_str cons
 {
     if (m_drawType == EUIXDrawType::border || m_drawType == EUIXDrawType::box)
     {
-        xr_rect_f textureRect;
         string128 finalTextureName;
-    
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_lt");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameLeftTop, textureRect);
-    
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameLeftTop, m_frameLeftTopRect);
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_lc");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameLeft, textureRect);
-    
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameLeft, m_frameLeftRect);
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_lb");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameLeftBottom, textureRect);
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameLeftBottom, m_frameLeftBottomRect);
 
         xr_strconcat(finalTextureName, textureName.c_str(), "_rt");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameRightTop, textureRect);
-    
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameRightTop, m_frameRightTopRect);
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_rc");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameRight, textureRect);
-    
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameRight, m_frameRightRect);
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_rb");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameRightBottom, textureRect);
-    
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameRightBottom, m_frameRightBottomRect);
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_ct");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameTop, textureRect);
-    
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameTop, m_frameTopRect);
+
         xr_strconcat(finalTextureName, textureName.c_str(), "_cb");
-        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameBottom, textureRect);
+        CUITextureMaster::InitTexture(finalTextureName, shaderName, m_frameBottom, m_frameBottomRect);
+
+        // Corners/edges that meet must agree in the shared dimension, or the 9-slice
+        // grid built from them will show gaps or overlaps (CUIFrameWindow uses the
+        // same fsimilar checks for the same reason, Widgets/UIFrameWindow.cpp:89-153).
+        if (!fsimilar(m_frameLeftTopRect.height(), m_frameRightTopRect.height()))
+            Msg("! CUIXBrush: %s_lt and %s_rt frame textures are not similar by height", textureName.c_str(), textureName.c_str());
+        if (!fsimilar(m_frameLeftBottomRect.height(), m_frameRightBottomRect.height()))
+            Msg("! CUIXBrush: %s_lb and %s_rb frame textures are not similar by height", textureName.c_str(), textureName.c_str());
+        if (!fsimilar(m_frameLeftTopRect.width(), m_frameLeftBottomRect.width()))
+            Msg("! CUIXBrush: %s_lt and %s_lb frame textures are not similar by width", textureName.c_str(), textureName.c_str());
+        if (!fsimilar(m_frameRightTopRect.width(), m_frameRightBottomRect.width()))
+            Msg("! CUIXBrush: %s_rt and %s_rb frame textures are not similar by width", textureName.c_str(), textureName.c_str());
     }
 }

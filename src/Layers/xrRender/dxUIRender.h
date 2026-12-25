@@ -18,6 +18,7 @@ public:
 	virtual Irect GetScissor() const { return copy_scissor; };
 
 	virtual void GetActiveTextureResolution(Fvector2 &res);
+	virtual void GetTextureResolution(const shared_str& textureName, Fvector2& result);
 
 	virtual void PushPoint(float x, float y, float z, u32 C, float u, float v);
 

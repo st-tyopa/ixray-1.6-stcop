@@ -4,7 +4,7 @@
 
 void CUIXSwitcherSlot::Rebuild()
 {
-    SetRect(m_pParent->GetRect());
+    SetLayoutRect(m_pParent->GetLayoutRect());
     inherited::Rebuild();
 }
 
@@ -24,7 +24,6 @@ CUIXSwitcher::~CUIXSwitcher()
     {
         xr_delete(slot);
     }
-    inherited::~CUIXWidget();
 }
 
 void CUIXSwitcher::Draw()
@@ -40,7 +39,7 @@ void CUIXSwitcher::Rebuild()
     inherited::Rebuild();
     for (CUIXSwitcherSlot* slot : m_slots)
     {
-        slot->Rebuild();
+        slot->Rebuild(GetActiveTransform());
     }
 }
 
@@ -106,6 +105,28 @@ CUIXWidgetSlot* CUIXSwitcher::AttachChild(CUIXWidget* widget)
     m_slots.push_back(child);
     child->SetWidget(widget);
     return child;
+}
+
+bool CUIXSwitcher::DetachChild(CUIXWidget* widget)
+{
+    for (size_t i = 0; i < m_slots.size(); ++i)
+    {
+        if (m_slots[i]->GetWidget() == widget)
+        {
+            xr_delete(m_slots[i]);
+            m_slots.erase(m_slots.begin() + i);
+            if (m_slots.empty())
+            {
+                m_activeSlotIndex = 0;
+            }
+            else if (m_activeSlotIndex >= m_slots.size())
+            {
+                m_activeSlotIndex = (u8)(m_slots.size() - 1);
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 bool CUIXSwitcher::OnMouseMove(int dx, int dy)

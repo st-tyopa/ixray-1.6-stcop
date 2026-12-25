@@ -24,9 +24,10 @@ class CUIXBorder;
 class CUIXElement
 {
     static xr_atomic_u32 m_idGenerator;
-    
+
     xr_string m_name;
-    xr_rect_f m_absoluteRect;
+    xr_rect_f m_layoutRect;
+    FUIXLayoutTransform m_activeTransform;
 public:
     // --- Constructors -----------------------------------------------
     CUIXElement(const shared_str& namePrefix);
@@ -35,6 +36,10 @@ public:
     // --- Control ----------------------------------------------------
     virtual void Draw() = 0;
     virtual void Rebuild() = 0;
+    // Entry point for parent-driven layout: seeds the transform this element
+    // was laid out with, then re-runs Rebuild(). Classes overriding Rebuild()
+    // must add `using inherited::Rebuild;` so this overload stays visible.
+    void Rebuild(const FUIXLayoutTransform& parentTransform) { m_activeTransform = parentTransform; Rebuild(); }
     // ----------------------------------------------------------------
     // --- Input ------------------------------------------------------
     virtual bool OnMouseMove(int dx, int dy) = 0;
@@ -53,9 +58,12 @@ public:
     virtual void SetName(const shared_str& name) { m_name = name.c_str(); }
     const xr_string& GetName() const { return m_name; }
 
-    void SetRect(const xr_rect_f& rect) { m_absoluteRect = rect; }
-    void SetRect(const float x1, const float y1, const float x2, const float y2) { m_absoluteRect.set(x1, y1, x2, y2); }
-    const xr_rect_f& GetRect() const { return m_absoluteRect; }
+    // Position/size used to arrange this element within its container.
+    void SetLayoutRect(const xr_rect_f& rect) { m_layoutRect = rect; }
+    void SetLayoutRect(const float x1, const float y1, const float x2, const float y2) { m_layoutRect.set(x1, y1, x2, y2); }
+    const xr_rect_f& GetLayoutRect() const { return m_layoutRect; }
+
+    const FUIXLayoutTransform& GetActiveTransform() const { return m_activeTransform; }
 
     virtual xr_vector2f GetDesiredSize() { return xr_vector2f().set(0.0f, 0.0f); }
     // ----------------------------------------------------------------
@@ -78,6 +86,7 @@ public:
     ~CUIXWidgetSlot() override;
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     // ----------------------------------------------------------------
@@ -113,12 +122,29 @@ public:
     // ----------------------------------------------------------------
 };
 
+// Minimal slot for CUIXWidget's own generic child list (see CUIXWidget::m_children) —
+// no anchors/padding/fill, positioning is entirely up to whoever owns the children
+// (today: Lua-declared UserWidget subclasses via CUIXWidgetWrapper).
+class CUIXUserWidgetSlot : public CUIXWidgetSlot
+{
+    using inherited = CUIXWidgetSlot;
+public:
+    CUIXUserWidgetSlot(CUIXWidget* parent) : inherited("user_widget_slot", parent) {}
+    ~CUIXUserWidgetSlot() override = default;
+};
+
 class CUIXWidget : public CUIXElement
 {
     using inherited = CUIXElement;
     std::vector<luabind::functor<void>> m_mouseMoveCallbacks;
     std::vector<luabind::functor<void>> m_keyboardPressedCallbacks;
     std::vector<luabind::functor<void>> m_focusChangedCallbacks;
+    xr_rect_f m_renderRect;
+    // Generic child list backing AttachChild/DetachChild below. Real containers
+    // (Canvas/HBox/VBox/Switcher/Border/ScaleBox) fully override AttachChild/DetachChild
+    // with their own slot types and never touch this; it exists for widgets that have no
+    // built-in layout semantics of their own (today: Lua UserWidget subclasses).
+    xr_list<CUIXUserWidgetSlot*> m_children;
 protected:
     CUIXWidgetSlot* m_pParentSlot;
     EUIXVisibility m_eVisibility;
@@ -127,10 +153,27 @@ public:
     // --- Constructors -----------------------------------------------
     CUIXWidget() : inherited("widget"), m_pParentSlot(nullptr), m_eVisibility(EUIXVisibility::NonHit){}
     CUIXWidget(const shared_str& namePrefix) : inherited(namePrefix), m_pParentSlot(nullptr),m_eVisibility(EUIXVisibility::NonHit){}
+    ~CUIXWidget() override;
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
-    void Rebuild() override {}
-    virtual CUIXWidgetSlot* AttachChild(CUIXWidget* widget) { return nullptr; }
+    using inherited::Rebuild;
+    // Default: no children of its own to arrange, just resolves the render rect
+    // (the actual on-screen draw location) from the layout rect + inherited transform.
+    void Rebuild() override { SetRenderRect(GetActiveTransform().TransformRect(GetLayoutRect())); }
+    // Default generic-child-list implementation (see m_children above); real
+    // containers override this with their own slot type instead of calling it.
+    virtual CUIXWidgetSlot* AttachChild(CUIXWidget* widget);
+    // Removes and destroys the given direct child (its slot + subtree); returns
+    // false if widget isn't a direct child of this container. Mirrors AttachChild.
+    virtual bool DetachChild(CUIXWidget* widget);
+    // Generic-child-list accessors/helpers (see m_children above).
+    int GetChildCount() const { return (int)m_children.size(); }
+    CUIXWidget* GetChildAt(int index) const;
+    // Convenience so Lua-side Rebuild()/Draw() overrides never need to know about
+    // FUIXLayoutTransform: rebuild/draw every generic child with this widget's own
+    // active transform, exactly like a C++ container recursing into its slots.
+    void RebuildChildren() { for (CUIXUserWidgetSlot* slot : m_children) slot->Rebuild(GetActiveTransform()); }
+    void DrawChildren() { for (CUIXUserWidgetSlot* slot : m_children) slot->Draw(); }
     // ----------------------------------------------------------------
     // --- Input ------------------------------------------------------
     bool OnMouseMove(int dx, int dy) override;
@@ -157,6 +200,10 @@ public:
     // ----------------------------------------------------------------
     // --- Getters And Setters ----------------------------------------
     void SetName(const shared_str& name) override;
+
+    // Actual on-screen draw location; consumed by Draw()/hit-testing/debug overlay.
+    void SetRenderRect(const xr_rect_f& rect) { m_renderRect = rect; }
+    const xr_rect_f& GetRenderRect() const { return m_renderRect; }
 
     void SetParentSlot(CUIXWidgetSlot* parentSlot) { m_pParentSlot = parentSlot; }
     CUIXWidgetSlot* GetParentSlot() const { return m_pParentSlot; }

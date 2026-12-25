@@ -12,7 +12,7 @@ void CUIXInventoryGrid::Draw()
 {
     if (m_pGridBrush != nullptr)
     {
-        m_pGridBrush->Render(GetRect(), m_renderTransform);
+        m_pGridBrush->Render(GetRenderRect(), m_renderTransform);
     }
 }
 
@@ -22,8 +22,8 @@ void CUIXInventoryGrid::Rebuild()
     {
         m_pGridBrush->SetSize(m_cellSize);
     }
-    const xr_rect_f rect = GetRect();
-    SetRect(rect.x1, rect.y1, rect.x1 + (float)m_gridSize.x * m_cellSize.x, rect.y1 + (float)m_gridSize.y * m_cellSize.y);
+    const xr_rect_f rect = GetLayoutRect();
+    SetLayoutRect(rect.x1, rect.y1, rect.x1 + (float)m_gridSize.x * m_cellSize.x, rect.y1 + (float)m_gridSize.y * m_cellSize.y);
     inherited::Rebuild();
 }
 

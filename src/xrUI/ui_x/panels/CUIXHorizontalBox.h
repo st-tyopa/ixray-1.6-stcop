@@ -17,6 +17,7 @@ public:
     CUIXHorizontalBoxSlot* ui_x_cast_horizontal_box_slot() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Rebuild() override;
     // ----------------------------------------------------------------
     // --- Getters And Setters ----------------------------------------
@@ -54,9 +55,11 @@ public:
     CUIXHorizontalBox* ui_x_cast_horizontal_box() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     CUIXWidgetSlot* AttachChild(CUIXWidget* widget) override;
+    bool DetachChild(CUIXWidget* widget) override;
     // ----------------------------------------------------------------
     // --- Debug info -------------------------------------------------
 #ifdef DEBUG_DRAW

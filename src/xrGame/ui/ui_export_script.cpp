@@ -24,6 +24,7 @@
 #include "../xrUI/Widgets/UIArrow.h"
 #include "../xrEngine/xr_input.h"
 #include "../xrUI/Widgets/UIActionRepeaters.h"
+#include "src/xrUI/ui_x/CUIXCore.h"
 
 using namespace luabind;
 
@@ -57,6 +58,7 @@ const char* gamepad_prefix()
 #pragma optimize("s",on)
 void UIRegistrator::script_register(lua_State *L)
 {
+	CUIXCore::script_register(L);
 	CUIActionRepeatersOwner::script_register(L);
 	CUIActionRepeatersManager::script_register(L);
 	CUIWindow::script_register(L);

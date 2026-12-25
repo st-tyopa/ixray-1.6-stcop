@@ -61,10 +61,40 @@ struct UI_API FUIXRenderTransform
     }
 };
 
+// Maps a point/rect from layout space (used by containers to arrange children)
+// into render space (actual on-screen draw location). Identity by default;
+// diverges from identity only below a widget that introduces its own scale
+// (e.g. a future adaptive CUIXScaleBox).
+struct UI_API FUIXLayoutTransform
+{
+    xr_vector2f scale;
+    xr_vector2f offset;
+
+    FUIXLayoutTransform ()
+    {
+        scale.set(1.0f, 1.0f);
+        offset.set(0.0f, 0.0f);
+    }
+
+    xr_vector2f TransformPoint (const xr_vector2f& pt) const
+    {
+        return xr_vector2f().set(pt.x * scale.x + offset.x, pt.y * scale.y + offset.y);
+    }
+
+    xr_rect_f TransformRect (const xr_rect_f& rect) const
+    {
+        const xr_vector2f lt = TransformPoint(rect.lt);
+        const xr_vector2f rb = TransformPoint(rect.rb);
+        xr_rect_f result;
+        result.set(lt.x, lt.y, rb.x, rb.y);
+        return result;
+    }
+};
+
 #define UI_X_FRUSTUM_MAXPLANES 12
 #define UI_X_FRUSTUM_SAFE (UI_X_FRUSTUM_MAXPLANES * 4)
-using CUIXPoly2dSafe = svector<FUIXVertex2d, UI_X_FRUSTUM_SAFE>;
-using CUIXPoly2dMax = svector<xr_plane2f, UI_X_FRUSTUM_MAXPLANES>;
+using CUIXPoly2dSafe = FixedVector<FUIXVertex2d, UI_X_FRUSTUM_SAFE>;
+using CUIXPoly2dMax = FixedVector<xr_plane2f, UI_X_FRUSTUM_MAXPLANES>;
 
 
 class UI_API CUIXFrustum2d

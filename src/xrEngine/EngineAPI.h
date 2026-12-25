@@ -55,6 +55,7 @@ enum class EditorUI : u8
 	Tools_QuestEditor,
 	Audio_General,
 	UI_General,
+	UI_X_General,
 	ECSViewer,
 	Count
 };

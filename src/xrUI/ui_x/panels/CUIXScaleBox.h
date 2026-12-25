@@ -14,6 +14,7 @@ public:
     CUIXScaleBoxSlot* ui_x_cast_scale_box_slot() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Rebuild() override;
     // ----------------------------------------------------------------
     // --- Getters And Setters ----------------------------------------
@@ -31,19 +32,25 @@ public:
 
 class CUIXScaleBox : public CUIXWidget
 {
-    using inherited = CUIXWidget;  
+    using inherited = CUIXWidget;
+    CUIXScaleBoxSlot* m_pSlot;
 public:
     // --- Constructors -----------------------------------------------
-    CUIXScaleBox() : inherited("scale_box") {}
-    ~CUIXScaleBox() override = default;
+    CUIXScaleBox() : inherited("scale_box"), m_pSlot(nullptr) {}
+    ~CUIXScaleBox() override;
     // ----------------------------------------------------------------
     // --- Casting ----------------------------------------------------
     CUIXScaleBox* ui_x_cast_scale_box() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     CUIXWidgetSlot* AttachChild(CUIXWidget* widget) override;
+    bool DetachChild(CUIXWidget* widget) override;
+    // ----------------------------------------------------------------
+    // --- Getters And Setters ----------------------------------------
+    xr_vector2f GetDesiredSize() override;
     // ----------------------------------------------------------------
     // --- Debug info -------------------------------------------------
 #ifdef DEBUG_DRAW

@@ -9,7 +9,11 @@
 #include "common/CUIXHelper.h"
 #include "common/CUIXBrush.h"
 #include "panels/CUIXCanvas.h"
+#include "panels/CUIXHorizontalBox.h"
+#include "panels/CUIXScaleBox.h"
 #include "panels/CUIXSwitcher.h"
+#include "panels/CUIXVerticalBox.h"
+#include "widgets/CUIXBorder.h"
 #include "widgets/CUIXImage.h"
 #include "widgets/CUIXTextBlock.h"
 
@@ -59,11 +63,25 @@ void CUIXCore::Load()
     if (CUIXWidget* widget = CUIXHelper::CreateWidget(uiXml, xr_strdup("canvas"), ""))
     {
         m_pRoot = widget->ui_x_cast_canvas();
-        m_pRoot->SetRect(0.0f, 0.0f, Device.TargetWidth, Device.TargetHeight);        
+        m_pRoot->SetLayoutRect(0.0f, 0.0f, Device.TargetWidth, Device.TargetHeight);
         m_pRoot->Rebuild();
-        m_pDialogHolder = FindWidget("dialog_holder")->ui_x_cast_switcher();
+    	if (CUIXWidget* holder = FindWidget("dialog_holder"))
+    	{
+    		m_pDialogHolder = holder->ui_x_cast_switcher();	
+    	}
+    	else
+    	{
+    		Msg("UI_X : Dialog holder not found");
+    	}
         m_pCursor = FindWidget("cursor");
-        m_pCursor->SetVisibility(EUIXVisibility::Hidden);
+    	if (m_pCursor)
+    	{
+    		m_pCursor->SetVisibility(EUIXVisibility::Hidden);	
+    	}
+    	else
+    	{
+    		Msg("UI_X : Cursor not found");
+    	}
     }
 #ifdef DEBUG_DRAW
     m_pDebugUIElement = nullptr;
@@ -107,27 +125,29 @@ void CUIXCore::OnRender()
 
 void CUIXCore::OnDeviceReset()
 {
-    UnLoad();
-    Load();
+	if (m_pRoot != nullptr)
+	{
+		m_pRoot->SetLayoutRect(0.0f, 0.0f, Device.TargetWidth, Device.TargetHeight);
+		m_pRoot->Rebuild();
+	}
+    //UnLoad();
+    //Load();
 }
 
 void CUIXCore::OnScreenResolutionChanged()
 {
-    UnLoad();
-    Load();
+	if (m_pRoot != nullptr)
+	{
+		m_pRoot->SetLayoutRect(0.0f, 0.0f, Device.TargetWidth, Device.TargetHeight);
+		m_pRoot->Rebuild();
+	}
+    //UnLoad();
+    //Load();
 }
 
 void CUIXCore::RegisterWidgetId(const shared_str& id, CUIXWidget* pElement)
 {
-    auto it = m_elementsCache.begin();
-    auto it_e = m_elementsCache.end();
-    for(;it!=it_e;++it)
-    {
-        if (xr_strcmp(id.c_str(), it->first.c_str()) == 0)
-        {
-            R_ASSERT3(true, "Duplicate UI ID in namespace", id.c_str());       
-        }
-    }
+    R_ASSERT3(m_elementsCache.find(id) == m_elementsCache.end(), "Duplicate UI ID in namespace", id.c_str());
     m_elementsCache[id] = pElement;
 }
 
@@ -166,7 +186,7 @@ CUIXWidget* CUIXCore::AddDialog(LPCSTR name, LPCSTR xmlPath)
     if (CUIXWidget* widget = CUIXHelper::CreateWidget(uiXml, xr_strdup("canvas"), name))
     {
         CUIXWidgetSlot* slot = m_pDialogHolder->AttachChild(widget);
-        slot->Rebuild();
+        slot->Rebuild(m_pDialogHolder->GetActiveTransform());
         widget->SetName(name);
         return widget;
     }
@@ -343,7 +363,7 @@ xr_vector2f CUIXCore::GetCursorPosition() const
 {
     if (m_pCursor != nullptr)
     {
-        return m_pCursor->GetRect().lt;
+        return m_pCursor->GetRenderRect().lt;
     }
     return xr_vector2f();
 }
@@ -424,6 +444,18 @@ void CUIXCore::script_register(lua_State *L)
     CUIXElement::script_register(L);
     CUIXWidget::script_register(L);
     CUIXWidgetSlot::script_register(L);
+    CUIXCanvasSlot::script_register(L);
+    CUIXCanvas::script_register(L);
+    CUIXSwitcherSlot::script_register(L);
+    CUIXSwitcher::script_register(L);
+    CUIXBorderSlot::script_register(L);
+    CUIXBorder::script_register(L);
+    CUIXVerticalBoxSlot::script_register(L);
+    CUIXVerticalBox::script_register(L);
+    CUIXHorizontalBoxSlot::script_register(L);
+    CUIXHorizontalBox::script_register(L);
+    CUIXScaleBoxSlot::script_register(L);
+    CUIXScaleBox::script_register(L);
     CUIXBrush::script_register(L);
     CUIXImage::script_register(L);
     CUIXTextBlock::script_register(L);

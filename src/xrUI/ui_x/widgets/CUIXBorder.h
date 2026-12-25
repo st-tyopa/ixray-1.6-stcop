@@ -16,6 +16,7 @@ public:
     CUIXBorderSlot* ui_x_cast_border_slot() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Rebuild() override;
     // ----------------------------------------------------------------
     // --- Debug info -------------------------------------------------
@@ -48,9 +49,11 @@ public:
     CUIXBorder* ui_x_cast_border() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     CUIXWidgetSlot* AttachChild(CUIXWidget* widget) override;
+    bool DetachChild(CUIXWidget* widget) override;
     // ----------------------------------------------------------------
     // --- Getters And Setters ----------------------------------------
     xr_vector2f GetDesiredSize() override;

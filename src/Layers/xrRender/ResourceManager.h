@@ -250,6 +250,9 @@ public:
 	/// @param h height in pixels (like 1080)
 	/// @return allocated CTexture instance
 	CTexture* _CreateEmptyTexture(const char* pName, u32 w, u32 h);
+
+	// for UI X need know about texture resolution before render first time
+	void GetTextureResolution(LPCSTR pName, Fvector2 &resolution);
 	
 	CSVGStorage* GetSVGStorage() const;
 

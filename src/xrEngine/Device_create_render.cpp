@@ -166,6 +166,7 @@ bool CRenderDevice::InitRenderDevice(ERHI_API_LAYER API)
 			{
 				ImGui::MenuItem("Audio Debug", nullptr, &States[static_cast<u8>(EditorUI::Audio_General)]);
 				ImGui::MenuItem("UI Debug", nullptr, &States[static_cast<u8>(EditorUI::UI_General)]);
+				ImGui::MenuItem("UI X Debug", nullptr, &States[static_cast<u8>(EditorUI::UI_X_General)]);
 				ImGui::MenuItem("Shader Debug", nullptr, &States[static_cast<u8>(EditorUI::Shaders)]);
 				ImGui::MenuItem("Render Debug", nullptr, &States[static_cast<u8>(EditorUI::DebugDraw)]);
 				ImGui::MenuItem("ECS Viewer", nullptr, &States[static_cast<u8>(EditorUI::ECSViewer)]);

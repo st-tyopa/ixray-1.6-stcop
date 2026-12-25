@@ -49,6 +49,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIPdaWnd.h"
 #include "HUDManager.h"
+#include "src/xrUI/ui_x/CUIXCore.h"
 
 extern int g_keypress_on_start;
 
@@ -69,6 +70,7 @@ CGamePersistent::CGamePersistent(void)
 	ambient_sound_next_time.resize(32);
 
 
+	g_uiXCore					= nullptr;	
 	m_pUI_core					= nullptr;
 	m_pMainMenu					= nullptr;
 	m_intro						= nullptr;
@@ -165,6 +167,8 @@ void CGamePersistent::OnAppStart()
 	GMLib.Load					();
 	init_game_globals			();
 	inherited::OnAppStart			();
+	g_uiXCore					= new CUIXCore();
+	g_uiXCore->Load();
 	m_pUI_core					= new ui_core();
 	m_pMainMenu					= new CMainMenu();
 }
@@ -177,6 +181,7 @@ void CGamePersistent::OnAppEnd	()
 
 	xr_delete					(m_pMainMenu);
 	xr_delete					(m_pUI_core);
+	xr_delete					(g_uiXCore);
 
 	inherited::OnAppEnd			();
 

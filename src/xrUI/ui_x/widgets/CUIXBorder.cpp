@@ -11,7 +11,7 @@ void CUIXBorderSlot::Rebuild()
         return;
     }
 
-    const xr_rect_f parentRect = m_pParent->GetRect();
+    const xr_rect_f parentRect = m_pParent->GetLayoutRect();
     xr_rect_f borderRect;
 
     borderRect.left     = parentRect.left   + m_padding.left;
@@ -19,8 +19,8 @@ void CUIXBorderSlot::Rebuild()
     borderRect.top      = parentRect.top    + m_padding.top;
     borderRect.bottom   = parentRect.bottom - m_padding.bottom;
 
-    SetRect(borderRect);
-    
+    SetLayoutRect(borderRect);
+
     inherited::Rebuild();
 }
 
@@ -41,7 +41,7 @@ xr_vector2f CUIXBorderSlot::GetDesiredSize()
     if (m_pWidget != nullptr)
     {
         const xr_vector2f widgetSize = m_pWidget->GetDesiredSize();
-        return xr_vector2f().set(widgetSize.x + m_padding.width(), widgetSize.y + m_padding.height());        
+        return xr_vector2f().set(widgetSize.x + m_padding.left + m_padding.right, widgetSize.y + m_padding.top + m_padding.bottom);
     }
     return CUIXWidgetSlot::GetDesiredSize();
 }
@@ -75,7 +75,7 @@ void CUIXBorder::Draw()
 {
     if (m_pBrush)
     {
-        m_pBrush->Render(GetRect(), m_renderTransform);
+        m_pBrush->Render(GetRenderRect(), m_renderTransform);
     }
     if (m_pSlot)
     {
@@ -88,7 +88,7 @@ void CUIXBorder::Rebuild()
     inherited::Rebuild();
     if (m_pSlot)
     {
-        m_pSlot->Rebuild();
+        m_pSlot->Rebuild(GetActiveTransform());
     }
 }
 
@@ -101,6 +101,16 @@ CUIXWidgetSlot* CUIXBorder::AttachChild(CUIXWidget* widget)
     m_pSlot = new CUIXBorderSlot(this);
     m_pSlot->SetWidget(widget);
     return m_pSlot;
+}
+
+bool CUIXBorder::DetachChild(CUIXWidget* widget)
+{
+    if (m_pSlot != nullptr && m_pSlot->GetWidget() == widget)
+    {
+        xr_delete(m_pSlot);
+        return true;
+    }
+    return false;
 }
 
 xr_vector2f CUIXBorder::GetDesiredSize()

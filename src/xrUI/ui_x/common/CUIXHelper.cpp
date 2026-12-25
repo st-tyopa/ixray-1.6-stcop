@@ -1,17 +1,43 @@
 ﻿#include "stdafx.h"
 #include "CUIXHelper.h"
 
+#include <utility>
+
+#include <luabind/luabind.hpp>
+
 #include "CUIXBrush.h"
 #include "xrUIXmlParser.h"
+#include "../../xrScripts/script_engine.h"
 #include "../xrEngine/string_table.h"
 #include "ui_x/inventory/CUIXInventoryGrid.h"
 #include "ui_x/panels/CUIXCanvas.h"
 #include "ui_x/panels/CUIXHorizontalBox.h"
+#include "ui_x/panels/CUIXScaleBox.h"
 #include "ui_x/panels/CUIXSwitcher.h"
 #include "ui_x/panels/CUIXVerticalBox.h"
 #include "ui_x/widgets/CUIXBorder.h"
 #include "ui_x/widgets/CUIXImage.h"
 #include "ui_x/widgets/CUIXTextBlock.h"
+
+namespace
+{
+    using TCreateWidgetFn = CUIXWidget* (*)(CUIXml&, XML_NODE*, const shared_str&);
+
+    // Every widget tag CUIXHelper::CreateWidget can instantiate lives here, in one
+    // place, so adding a new widget type can't silently be forgotten in a switch.
+    const std::pair<const char*, TCreateWidgetFn> kWidgetFactories[] = {
+        { "canvas",         [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateCanvas(xml, n, p); } },
+        { "image",          [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateImage(xml, n, p); } },
+        { "text",           [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateTextBlock(xml, n, p); } },
+        { "border",         [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateBorder(xml, n, p); } },
+        { "switcher",       [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateSwitcher(xml, n, p); } },
+        { "vertical_box",   [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateVerticalBox(xml, n, p); } },
+        { "horizontal_box", [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateHorizontalBox(xml, n, p); } },
+        { "inventory_grid", [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateInventoryGrid(xml, n, p); } },
+        { "scale_box",      [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateScaleBox(xml, n, p); } },
+        { "user_widget",    [](CUIXml& xml, XML_NODE* n, const shared_str& p) -> CUIXWidget* { return CUIXHelper::CreateUserWidget(xml, n, p); } },
+    };
+}
 
 CUIXWidget* CUIXHelper::CreateWidget(CUIXml& xml, string_path path, const shared_str& prefix)
 {
@@ -21,39 +47,15 @@ CUIXWidget* CUIXHelper::CreateWidget(CUIXml& xml, string_path path, const shared
         const xr_string widgetId = xml.ReadAttrib(node, "id", "_");
         const xr_string nodeName = node->Value();
         CUIXWidget* widget = nullptr;
-        if (nodeName == "canvas")
+        for (const auto& factory : kWidgetFactories)
         {
-            widget = CreateCanvas(xml, node, prefix)->ui_x_cast_widget();
+            if (nodeName == factory.first)
+            {
+                widget = factory.second(xml, node, prefix);
+                break;
+            }
         }
-        else if (nodeName == "image")
-        {
-            widget = CreateImage(xml, node, prefix)->ui_x_cast_widget();
-        }
-        else if (nodeName == "text")
-        {
-            widget = CreateTextBlock(xml, node, prefix)->ui_x_cast_widget();
-        }
-        else if (nodeName == "border")
-        {
-            widget = CreateBorder(xml, node, prefix)->ui_x_cast_widget();
-        }
-        else if (nodeName == "switcher")
-        {
-            widget = CreateSwitcher(xml, node, prefix)->ui_x_cast_widget();
-        }
-        else if (nodeName == "vertical_box")
-        {
-            widget = CreateVerticalBox(xml, node, prefix)->ui_x_cast_widget();
-        }
-        else if (nodeName == "horizontal_box")
-        {
-            widget = CreateHorizontalBox(xml, node, prefix)->ui_x_cast_widget();
-        }
-        else if (nodeName == "inventory_grid")
-        {
-            widget = CreateInventoryGrid(xml, node, prefix)->ui_x_cast_widget();
-        }
-        
+
         if (widget && widgetId != "_")
         {
             if (prefix.size() > 0)
@@ -80,12 +82,13 @@ CUIXCanvas* CUIXHelper::CreateCanvas(CUIXml& xml, XML_NODE* canvasNode, const sh
     for (int i = 0; i < slotCount; i++)
     {
         // read child widget
+        xml.SetLocalRoot(canvasNode);
         XML_NODE* slotNode = xml.NavigateToNode("canvas_slot", i);
-        if (slotNode->FirstChild() == nullptr)
+        if (slotNode == nullptr || slotNode->FirstChild() == nullptr)
         {
             continue;
         }
-        
+
         xml.SetLocalRoot(slotNode);
         CUIXWidget* widget = CreateWidget(xml, xr_strdup(slotNode->FirstChild()->Value()), prefix);
         if (widget == nullptr)
@@ -198,22 +201,18 @@ CUIXBorder* CUIXHelper::CreateBorder(CUIXml& xml, XML_NODE* borderNode, const sh
 
     if (XML_NODE* slotNode = xml.NavigateToNode("border_slot", 0))
     {
+        if (slotNode->FirstChild() == nullptr)
+        {
+            return border;
+        }
         xml.SetLocalRoot(slotNode);
         if (CUIXWidget* widget = CreateWidget(xml, xr_strdup(slotNode->FirstChild()->Value()), prefix))
         {
             // setup slot 
             xml.SetLocalRoot(slotNode);
             CUIXBorderSlot* slot = border->AttachChild(widget)->ui_x_cast_border_slot();
-        
-            float padding = xml.ReadAttribFlt(xml.GetLocalRoot(), "p", 2.0f);
-            slot->SetPadding(padding);
-        
-            xr_rect_f paddingRect = slot->GetPadding();
-            paddingRect.x1 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pl", paddingRect.x1);
-            paddingRect.y1 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pt", paddingRect.y1);
-            paddingRect.x2 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pr", paddingRect.x2);
-            paddingRect.y2 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pb", paddingRect.y2);
-            slot->SetPadding(paddingRect);
+
+            slot->SetPadding(ReadPadding(xml, xml.GetLocalRoot(), 2.0f));
 
             //slot->Rebuild();
 
@@ -231,6 +230,7 @@ CUIXSwitcher* CUIXHelper::CreateSwitcher(CUIXml& xml, XML_NODE* switcherNode, co
     for (int i = 0; i < slotCount; i++)
     {
         // read child widget
+        xml.SetLocalRoot(switcherNode);
         XML_NODE* slotNode = xml.NavigateToNode("switcher_slot", i);
         if (slotNode == nullptr || slotNode->FirstChild() == nullptr)
         {
@@ -260,6 +260,7 @@ CUIXVerticalBox* CUIXHelper::CreateVerticalBox(CUIXml& xml, XML_NODE* boxNode, c
     for (int i = 0; i < slotCount; i++)
     {
         // read child widget
+        xml.SetLocalRoot(boxNode);
         XML_NODE* slotNode = xml.NavigateToNode("vert_box_slot", i);
         if (slotNode == nullptr || slotNode->FirstChild() == nullptr)
         {
@@ -281,16 +282,8 @@ CUIXVerticalBox* CUIXHelper::CreateVerticalBox(CUIXml& xml, XML_NODE* boxNode, c
         const float fillWeight = xml.ReadAttribFlt(xml.GetLocalRoot(), "fw", 1.0f);
         slot->SetFillWeight(fillWeight);
 
-        float padding = xml.ReadAttribFlt(xml.GetLocalRoot(), "p", .0f);
-        slot->SetPadding(padding);
-        
-        xr_rect_f paddingRect = slot->GetPadding();
-        paddingRect.x1 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pl", paddingRect.x1);
-        paddingRect.y1 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pt", paddingRect.y1);
-        paddingRect.x2 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pr", paddingRect.x2);
-        paddingRect.y2 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pb", paddingRect.y2);
-        slot->SetPadding(paddingRect);
-        
+        slot->SetPadding(ReadPadding(xml, xml.GetLocalRoot(), 0.0f));
+
         //slot->Rebuild();
         xml.SetLocalRoot(boxNode);
     }
@@ -305,6 +298,7 @@ CUIXHorizontalBox* CUIXHelper::CreateHorizontalBox(CUIXml& xml, XML_NODE* boxNod
     for (int i = 0; i < slotCount; i++)
     {
         // read child widget
+        xml.SetLocalRoot(boxNode);
         XML_NODE* slotNode = xml.NavigateToNode("horz_box_slot", i);
         if (slotNode == nullptr || slotNode->FirstChild() == nullptr)
         {
@@ -326,16 +320,8 @@ CUIXHorizontalBox* CUIXHelper::CreateHorizontalBox(CUIXml& xml, XML_NODE* boxNod
         const float fillWeight = xml.ReadAttribFlt(xml.GetLocalRoot(), "fw", 1.0f);
         slot->SetFillWeight(fillWeight);
 
-        float padding = xml.ReadAttribFlt(xml.GetLocalRoot(), "p", .0f);
-        slot->SetPadding(padding);
-        
-        xr_rect_f paddingRect = slot->GetPadding();
-        paddingRect.x1 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pl", paddingRect.x1);
-        paddingRect.y1 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pt", paddingRect.y1);
-        paddingRect.x2 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pr", paddingRect.x2);
-        paddingRect.y2 = xml.ReadAttribFlt(xml.GetLocalRoot(), "pb", paddingRect.y2);
-        slot->SetPadding(paddingRect);
-        
+        slot->SetPadding(ReadPadding(xml, xml.GetLocalRoot(), 0.0f));
+
         xml.SetLocalRoot(boxNode);
     }
     return horizontalBox;
@@ -400,6 +386,118 @@ CUIXBrush* CUIXHelper::CreateBrush(CUIXml& xml, const shared_str& nodeName)
         }
         brush->SetTile(tiling);
     }
-        
+
     return brush;
+}
+
+CUIXScaleBox* CUIXHelper::CreateScaleBox(CUIXml& xml, XML_NODE* scaleBoxNode, const shared_str& prefix)
+{
+    CUIXScaleBox* scaleBox = new CUIXScaleBox();
+
+    if (XML_NODE* slotNode = xml.NavigateToNode("scale_box_slot", 0))
+    {
+        if (slotNode->FirstChild() == nullptr)
+        {
+            return scaleBox;
+        }
+        xml.SetLocalRoot(slotNode);
+        if (CUIXWidget* widget = CreateWidget(xml, xr_strdup(slotNode->FirstChild()->Value()), prefix))
+        {
+            scaleBox->AttachChild(widget);
+            xml.SetLocalRoot(scaleBoxNode);
+        }
+    }
+
+    return scaleBox;
+}
+
+CUIXWidget* CUIXHelper::CreateUserWidget(CUIXml& xml, XML_NODE* userWidgetNode, const shared_str& prefix)
+{
+    const xr_string className = xml.ReadAttrib(userWidgetNode, "class", "");
+    if (className.empty())
+    {
+        Msg("! CUIXHelper: <user_widget> without a 'class' attribute");
+        return nullptr;
+    }
+
+    lua_State* L = g_pScriptEngine->lua();
+    luabind::object classTable = luabind::get_globals(L)[className.c_str()];
+
+    CUIXWidget* widget = nullptr;
+    luabind::object instance;
+    try
+    {
+        instance = classTable();
+        widget = luabind::object_cast<CUIXWidget*>(instance);
+    }
+    catch (...)
+    {
+        widget = nullptr;
+    }
+    if (widget == nullptr)
+    {
+        Msg("! CUIXHelper: <user_widget class=\"%s\"> - class not registered or not a CUIXWidget descendant", className.c_str());
+        return nullptr;
+    }
+
+    // Children: 0 or more <user_widget_slot>, same defensive local-root-reset pattern
+    // used by every other container in this file.
+    const int slotCount = xml.GetNodesNum(userWidgetNode, "user_widget_slot");
+    for (int i = 0; i < slotCount; i++)
+    {
+        xml.SetLocalRoot(userWidgetNode);
+        XML_NODE* slotNode = xml.NavigateToNode("user_widget_slot", i);
+        if (slotNode == nullptr || slotNode->FirstChild() == nullptr)
+        {
+            continue;
+        }
+        xml.SetLocalRoot(slotNode);
+        if (CUIXWidget* child = CreateWidget(xml, xr_strdup(slotNode->FirstChild()->Value()), prefix))
+        {
+            widget->AttachChild(child);
+        }
+    }
+    xml.SetLocalRoot(userWidgetNode);
+
+    // Forward any attributes besides class/id to an optional Lua-side Init(attrs) hook.
+    luabind::object attrs = luabind::newtable(L);
+    bool hasAttrs = false;
+    for (const tinyxml2::XMLAttribute* attr = userWidgetNode->ToElement()->FirstAttribute(); attr != nullptr; attr = attr->Next())
+    {
+        if (xr_strcmp(attr->Name(), "class") == 0 || xr_strcmp(attr->Name(), "id") == 0)
+        {
+            continue;
+        }
+        attrs[attr->Name()] = attr->Value();
+        hasAttrs = true;
+    }
+    if (hasAttrs)
+    {
+        luabind::object initFn = instance["Init"];
+        if (initFn.type() == LUA_TFUNCTION)
+        {
+            try
+            {
+                initFn(instance, attrs);
+            }
+            catch (...)
+            {
+                Msg("! CUIXHelper: <user_widget class=\"%s\">.Init() failed", className.c_str());
+            }
+        }
+    }
+
+    return widget;
+}
+
+xr_rect_f CUIXHelper::ReadPadding(CUIXml& xml, XML_NODE* node, float defaultUniform)
+{
+    const float padding = xml.ReadAttribFlt(node, "p", defaultUniform);
+    xr_rect_f paddingRect;
+    paddingRect.set(padding, padding, padding, padding);
+    paddingRect.x1 = xml.ReadAttribFlt(node, "pl", paddingRect.x1);
+    paddingRect.y1 = xml.ReadAttribFlt(node, "pt", paddingRect.y1);
+    paddingRect.x2 = xml.ReadAttribFlt(node, "pr", paddingRect.x2);
+    paddingRect.y2 = xml.ReadAttribFlt(node, "pb", paddingRect.y2);
+    return paddingRect;
 }

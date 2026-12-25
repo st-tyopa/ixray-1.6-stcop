@@ -37,8 +37,9 @@ public:
     CUIXTextBlock* ui_x_cast_text() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
-    void Rebuild() override;  
+    void Rebuild() override;
     // ----------------------------------------------------------------
     // --- Getters And Setters ----------------------------------------
     void SetColor       (const u8 alpha, const u8 red, const u8 green, const u8 blue) { m_color = (alpha << 24) + (red << 16) + (green << 8) + blue; }

@@ -27,7 +27,7 @@ enum class EUIXTiling : u8
 class UI_API CUIXBrush
 {
     // for draw type image or central part in draw type box
-	ui_x_shader m_shader;   
+	ui_x_shader m_shader;
      // frame sides in draw type box or draw type frame
     ui_x_shader m_frameLeftTop;
     ui_x_shader m_frameLeft;
@@ -37,6 +37,16 @@ class UI_API CUIXBrush
     ui_x_shader m_frameRightBottom;
     ui_x_shader m_frameTop;
     ui_x_shader m_frameBottom;
+    // real pixel rects of each frame piece above (from InitTexture), used to size
+    // corners/edges correctly instead of reusing the center tile's size for everything
+    xr_rect_f m_frameLeftTopRect;
+    xr_rect_f m_frameLeftRect;
+    xr_rect_f m_frameLeftBottomRect;
+    xr_rect_f m_frameRightTopRect;
+    xr_rect_f m_frameRightRect;
+    xr_rect_f m_frameRightBottomRect;
+    xr_rect_f m_frameTopRect;
+    xr_rect_f m_frameBottomRect;
 
     /** visual */
     xr_rect_f m_uv;

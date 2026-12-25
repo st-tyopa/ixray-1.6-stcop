@@ -13,7 +13,7 @@ void CUIXImage::Draw()
 {
     if (m_pBrush)
     {
-        m_pBrush->Render(GetRect(), m_renderTransform);
+        m_pBrush->Render(GetRenderRect(), m_renderTransform);
     }
 }
 

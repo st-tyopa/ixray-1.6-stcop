@@ -43,27 +43,27 @@ void CUIXTextBlock::Draw()
     float offsetY = 0.0f;
     if (m_eAlignV == EUIXAlignVertical::Buttom)
     {
-        offsetY = GetRect().width() - height;   
+        offsetY = GetRenderRect().width() - height;
     }
     else if (m_eAlignV == EUIXAlignVertical::Center)
     {
-        offsetY = (GetRect().height() - height) * 0.5f;
+        offsetY = (GetRenderRect().height() - height) * 0.5f;
     }
-    
+
     for (SUIXTextElement element : m_Elements)
     {
         float offsetX = 0.0f;
         if (m_eAlignH == EUIXAlignHorizontal::Right)
         {
-            offsetX = GetRect().width() - m_textLinesWidth[element.lineIndex];   
+            offsetX = GetRenderRect().width() - m_textLinesWidth[element.lineIndex];
         }
         else if (m_eAlignH == EUIXAlignHorizontal::Center)
         {
-            offsetX = (GetRect().width() - m_textLinesWidth[element.lineIndex]) * 0.5f;
+            offsetX = (GetRenderRect().width() - m_textLinesWidth[element.lineIndex]) * 0.5f;
         }
-        
-        float curX = float(iFloor(GetRect().lt.x + element.Position.x + offsetX));
-        float curY = float(iFloor(GetRect().lt.y + element.Position.y + offsetY));
+
+        float curX = float(iFloor(GetRenderRect().lt.x + element.Position.x + offsetX));
+        float curY = float(iFloor(GetRenderRect().lt.y + element.Position.y + offsetY));
         float curY2 = curY + m_pFont->GetHeight();
         curX -= 0.5f; curY -= 0.5f; curY2 -= 0.5f;
 
@@ -124,10 +124,12 @@ void CUIXTextBlock::SetText(shared_str const& text)
 
 void CUIXTextBlock::Rebuild()
 {
+    inherited::Rebuild();
+
     m_glyphCount = 0;
     m_Elements.clear();
     m_textLinesWidth.clear();
-    
+
     if (!m_pFont)
     {
         m_pFont = g_FontManager->GetFont("font_default");
@@ -300,7 +302,7 @@ void CUIXTextBlock::script_register(lua_State *L)
     module(L)
     [
         class_<CUIXTextBlock, CUIXWidget>("CUIXTextBlock")
-            .def("Rebuild",         &CUIXTextBlock::Rebuild)
+            //.def("Rebuild",         &CUIXTextBlock::Rebuild)
             .def("SetText",         &CUIXTextBlock::SetText)
             .def("GetText",         &CUIXTextBlock::GetText)
             .def("SetFont",         &CUIXTextBlock::SetFont)
@@ -354,7 +356,7 @@ void CUIXTextBlock::NextLine(const u32& symbolIndex, u32& elementIndex, float& c
     elementIndex = symbolIndex + 1;
     currentX += currentW;
     currentW = 0.0f;
-    if (currentX > GetRect().width() && m_bMultiline)
+    if (currentX > GetLayoutRect().width() && m_bMultiline)
     {
         m_textLinesWidth.push_back(currentX);
         currentLineIndex++;

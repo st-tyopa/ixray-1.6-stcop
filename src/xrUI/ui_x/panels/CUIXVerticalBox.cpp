@@ -8,9 +8,9 @@ void CUIXVerticalBoxSlot::Rebuild()
     {
         return;
     }
-    const xr_rect_f rect = GetRect();
-    m_pWidget->SetRect(rect.x1 + m_padding.x1, rect.y1 + m_padding.y1, rect.x2 - m_padding.x2, rect.y2 - m_padding.y2);
-    m_pWidget->Rebuild();
+    const xr_rect_f rect = GetLayoutRect();
+    m_pWidget->SetLayoutRect(rect.x1 + m_padding.x1, rect.y1 + m_padding.y1, rect.x2 - m_padding.x2, rect.y2 - m_padding.y2);
+    m_pWidget->Rebuild(GetActiveTransform());
 }
 
 #ifdef DEBUG_DRAW
@@ -52,7 +52,6 @@ CUIXVerticalBox::~CUIXVerticalBox()
     {
         xr_delete(slot);
     }
-    inherited::~CUIXWidget();
 }
 
 void CUIXVerticalBox::Draw()
@@ -65,7 +64,8 @@ void CUIXVerticalBox::Draw()
 
 void CUIXVerticalBox::Rebuild()
 {
-    const xr_rect_f currentRect = GetRect();
+    inherited::Rebuild();
+    const xr_rect_f currentRect = GetLayoutRect();
     const float boxHeight = currentRect.height();
     float totalFillWeight = 0.0f;
     float totalAutoHeight = 0.0f; 
@@ -88,15 +88,17 @@ void CUIXVerticalBox::Rebuild()
         float slotHeight;
         if (slot->GetFillSpace())
         {
-            slotHeight = (boxHeight - totalAutoHeight) * slot->GetFillWeight() / totalFillWeight;
+            slotHeight = totalFillWeight > 0.0f
+                ? (boxHeight - totalAutoHeight) * slot->GetFillWeight() / totalFillWeight
+                : 0.0f;
         }
         else
         {
             slotHeight = slot->GetDesiredSize().y + slot->GetPadding().y1 + slot->GetPadding().y2;
         }
-        slot->SetRect(currentRect.x1, currentY, currentRect.x2, currentY + slotHeight);
+        slot->SetLayoutRect(currentRect.x1, currentY, currentRect.x2, currentY + slotHeight);
         currentY += slotHeight;
-        slot->Rebuild();
+        slot->Rebuild(GetActiveTransform());
     }
 }
 
@@ -106,6 +108,20 @@ CUIXWidgetSlot* CUIXVerticalBox::AttachChild(CUIXWidget* widget)
     m_slots.push_back(child);
     child->SetWidget(widget);
     return child;
+}
+
+bool CUIXVerticalBox::DetachChild(CUIXWidget* widget)
+{
+    for (auto it = m_slots.begin(); it != m_slots.end(); ++it)
+    {
+        if ((*it)->GetWidget() == widget)
+        {
+            xr_delete(*it);
+            m_slots.erase(it);
+            return true;
+        }
+    }
+    return false;
 }
 
 #ifdef DEBUG_DRAW

@@ -1,9 +1,9 @@
 ﻿#include "stdafx.h"
 #include "CUIXWidget.h"
 
-#include <json/json.hpp>
 #include <luabind/luabind.hpp>
 
+#include "CUIXWidgetWrapper.h"
 #include "ui_x/CUIXCore.h"
 
 xr_atomic_u32 CUIXElement::m_idGenerator;
@@ -61,10 +61,10 @@ void CUIXElement::script_register(lua_State *L)
         class_<CUIXElement>("CUIXElement")
             .def("SetName", &CUIXElement::SetName)
             .def("GetName", &CUIXElement::GetName)
-            .def("GetRect", &CUIXElement::GetRect)
-            .def("SetRect", (void (CUIXElement::*)(float, float, float, float))&CUIXElement::SetRect)
-            .def("SetRect", (void (CUIXElement::*)(const xr_rect_f&))&CUIXElement::SetRect)
-            .def("Rebuild", &CUIXElement::Rebuild)
+            .def("GetLayoutRect", &CUIXElement::GetLayoutRect)
+            .def("SetLayoutRect", (void (CUIXElement::*)(float, float, float, float))&CUIXElement::SetLayoutRect)
+            .def("SetLayoutRect", (void (CUIXElement::*)(const xr_rect_f&))&CUIXElement::SetLayoutRect)
+            .def("Rebuild", (void (CUIXElement::*)())&CUIXElement::Rebuild)
     ];
 }
 
@@ -72,8 +72,8 @@ void CUIXWidgetSlot::Rebuild()
 {
     if (m_pWidget)
     {
-        m_pWidget->SetRect(GetRect());
-        m_pWidget->Rebuild();
+        m_pWidget->SetLayoutRect(GetLayoutRect());
+        m_pWidget->Rebuild(GetActiveTransform());
     }
 }
 
@@ -102,7 +102,7 @@ bool CUIXWidget::OnMouseMove(int dx, int dy)
         return false;
     }
     xr_vector2f cursorPosition = ui_x().GetCursorPosition();
-    if (GetRect().in(cursorPosition.x, cursorPosition.y))
+    if (GetRenderRect().in(cursorPosition.x, cursorPosition.y))
     {
         for (auto& cb : m_mouseMoveCallbacks) {
             if (cb.is_valid())
@@ -151,8 +151,8 @@ void CUIXWidgetSlot::RenderUIDebugPreviewFrame(u32 m_bDebugDrawPreviewColor)
     {
         ImDrawList* Draw = ImGui::GetForegroundDrawList();
         Draw->AddRect(
-            ImVec2(m_pWidget->GetRect().x1, m_pWidget->GetRect().y1),
-            ImVec2(m_pWidget->GetRect().x2, m_pWidget->GetRect().y2),
+            ImVec2(m_pWidget->GetRenderRect().x1, m_pWidget->GetRenderRect().y1),
+            ImVec2(m_pWidget->GetRenderRect().x2, m_pWidget->GetRenderRect().y2),
             m_bDebugDrawPreviewColor, 0.0f, 0, 1.0f);
     }
 }
@@ -196,7 +196,6 @@ void CUIXWidgetSlot::SetWidget(CUIXWidget* widget)
 CUIXWidgetSlot::~CUIXWidgetSlot()
 {
     xr_delete(m_pWidget);
-    inherited::~CUIXElement();
 }
 
 void CUIXWidgetSlot::Draw()
@@ -238,6 +237,51 @@ void CUIXWidgetSlot::script_register(lua_State *L)
     ];
 }
 
+CUIXWidget::~CUIXWidget()
+{
+    if (!GetName().empty() && g_uiXCore)
+    {
+        g_uiXCore->UnregisterWidgetId(GetName().c_str());
+    }
+    for (CUIXUserWidgetSlot* slot : m_children)
+    {
+        xr_delete(slot);
+    }
+}
+
+CUIXWidgetSlot* CUIXWidget::AttachChild(CUIXWidget* widget)
+{
+    CUIXUserWidgetSlot* slot = new CUIXUserWidgetSlot(this);
+    m_children.push_back(slot);
+    slot->SetWidget(widget);
+    return slot;
+}
+
+bool CUIXWidget::DetachChild(CUIXWidget* widget)
+{
+    for (auto it = m_children.begin(); it != m_children.end(); ++it)
+    {
+        if ((*it)->GetWidget() == widget)
+        {
+            xr_delete(*it);
+            m_children.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+CUIXWidget* CUIXWidget::GetChildAt(int index) const
+{
+    if (index < 0 || index >= (int)m_children.size())
+    {
+        return nullptr;
+    }
+    auto it = m_children.begin();
+    std::advance(it, index);
+    return (*it)->GetWidget();
+}
+
 void CUIXWidget::SetName(const shared_str& name)
 {
     if (!GetName().empty() && g_uiXCore)
@@ -257,8 +301,18 @@ void CUIXWidget::script_register(lua_State *L)
 
     module(L)
     [
-        class_<CUIXWidget, CUIXElement>("CUIXWidget")
+        class_<CUIXWidget, CUIXElement, CUIXWidgetWrapper>("CUIXWidget")
+            .def(constructor<>())
+            .def("Rebuild", (void (CUIXWidget::*)())&CUIXWidget::Rebuild, &CUIXWidgetWrapper::Rebuild_static)
+            .def("Draw", &CUIXWidget::Draw, &CUIXWidgetWrapper::Draw_static)
+            .def("GetDesiredSize", &CUIXWidget::GetDesiredSize, &CUIXWidgetWrapper::GetDesiredSize_static)
+            .def("GetRenderRect", &CUIXWidget::GetRenderRect)
             .def("AttachChild", &CUIXWidget::AttachChild)
+            .def("DetachChild", &CUIXWidget::DetachChild)
+            .def("GetChildCount", &CUIXWidget::GetChildCount)
+            .def("GetChildAt", &CUIXWidget::GetChildAt)
+            .def("RebuildChildren", &CUIXWidget::RebuildChildren)
+            .def("DrawChildren", &CUIXWidget::DrawChildren)
             .def("SetParentSlot", &CUIXWidget::SetParentSlot)
             .def("GetParentSlot", &CUIXWidget::GetParentSlot)
             .def("SetVisibility", &CUIXWidget::SetVisibility)

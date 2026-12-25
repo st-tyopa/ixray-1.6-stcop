@@ -43,6 +43,7 @@ public:
     CUIXCanvasSlot* ui_x_cast_canvas_slot() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Rebuild() override;
     // ----------------------------------------------------------------
     // --- Getters And Setters ----------------------------------------
@@ -79,12 +80,14 @@ public:
     ~CUIXCanvas() override;
     // ----------------------------------------------------------------
     // --- Casting ----------------------------------------------------
-    CUIXCanvas* ui_x_cast_canvas() override { return this; } 
+    CUIXCanvas* ui_x_cast_canvas() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     CUIXWidgetSlot* AttachChild(CUIXWidget* widget) override;
+    bool DetachChild(CUIXWidget* widget) override;
     // ----------------------------------------------------------------
     // --- Input ------------------------------------------------------
     bool OnMouseMove(int dx, int dy) override;

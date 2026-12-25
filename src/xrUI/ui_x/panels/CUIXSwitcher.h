@@ -14,6 +14,7 @@ public:
     CUIXSwitcherSlot* ui_x_cast_switcher_slot() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Rebuild() override;
     // ----------------------------------------------------------------
     // --- Debug info -------------------------------------------------
@@ -37,9 +38,11 @@ public:
     ~CUIXSwitcher() override;
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     CUIXWidgetSlot* AttachChild(CUIXWidget* widget) override;
+    bool DetachChild(CUIXWidget* widget) override;
     // ----------------------------------------------------------------
     // --- Input ------------------------------------------------------
     bool OnMouseMove(int dx, int dy) override;

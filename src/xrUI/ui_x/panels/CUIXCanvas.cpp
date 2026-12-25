@@ -7,12 +7,42 @@ void CUIXCanvasSlot::Rebuild()
     if (!m_pWidget)
     {
         return;
-    }    
-    const xr_vector2f offset = xr_vector2f().set(m_position.x - m_alignment.x * m_size.x, m_position.y - m_alignment.y * m_size.y);
-    const xr_rect_f parentRect = m_pParent->GetRect();
+    }
+    const xr_rect_f parentRect = m_pParent->GetLayoutRect();
+
+    // build widget size first — start from the configured size and override only the
+    // axis actually stretched by the anchor, so the other axis never silently collapses
+    // to 0 (previously: only the stretched axis was ever assigned for ft/fc/fb/lf/cf/rf).
+    xr_vector2f size = m_size;
+    switch (m_anchor)
+    {
+        case EUIXAnchor::ftAnchor:
+        case EUIXAnchor::fcAnchor:
+        case EUIXAnchor::fbAnchor:
+            {
+                size.x = parentRect.width();
+            } break;
+        case EUIXAnchor::lfAnchor:
+        case EUIXAnchor::cfAnchor:
+        case EUIXAnchor::rfAnchor:
+            {
+                size.y = parentRect.height();
+            } break;
+        case EUIXAnchor::ffAnchor:
+            {
+                size.x = parentRect.width();
+                size.y = parentRect.height();
+            } break;
+        default:
+            break; // size already == m_size
+    }
+
+    // offset now uses the FINAL size (matches the actual stretched size for fill
+    // anchors, not the nominal m_size), so alignment/pivot behaves consistently
+    // whether or not this slot's anchor stretches to fill the parent.
+    const xr_vector2f offset = xr_vector2f().set(m_position.x - m_alignment.x * size.x, m_position.y - m_alignment.y * size.y);
     xr_vector2f position;
-    xr_vector2f size;
-    
+
     // build widget position
     switch (m_anchor)
     {
@@ -75,35 +105,10 @@ void CUIXCanvasSlot::Rebuild()
             } break;
     }
 
-    // build widget size
-    switch (m_anchor)
-    {
-        case EUIXAnchor::ftAnchor:
-        case EUIXAnchor::fcAnchor:
-        case EUIXAnchor::fbAnchor:
-            {
-                size.x = parentRect.width();
-            } break;
-        case EUIXAnchor::lfAnchor:
-        case EUIXAnchor::cfAnchor:
-        case EUIXAnchor::rfAnchor:
-            {
-                size.y = parentRect.height();
-            } break;
-        case EUIXAnchor::ffAnchor:
-            {
-                size.x = parentRect.width();
-                size.y = parentRect.height();
-            } break;
-        default:
-            {
-                size.x = m_size.x;
-                size.y = m_size.y;
-            }
-    }    
     // setup
-    m_pWidget->SetRect(position.x, position.y, position.x + size.x, position.y + size.y);
-    m_pWidget->Rebuild();
+    SetLayoutRect(position.x, position.y, position.x + size.x, position.y + size.y);
+    m_pWidget->SetLayoutRect(GetLayoutRect());
+    m_pWidget->Rebuild(GetActiveTransform());
 }
 
 void CUIXCanvasSlot::SetAnchor(EUIXAnchor anchor, bool forceRebuild)
@@ -216,7 +221,6 @@ CUIXCanvas::~CUIXCanvas()
     {
         xr_delete(slot);
     }
-    inherited::~CUIXWidget();
 }
 
 void CUIXCanvas::Draw()
@@ -232,7 +236,7 @@ void CUIXCanvas::Rebuild()
     inherited::Rebuild();
     for (CUIXCanvasSlot* slot : m_slots)
     {
-        slot->Rebuild();
+        slot->Rebuild(GetActiveTransform());
     }
 }
 
@@ -242,6 +246,20 @@ CUIXWidgetSlot* CUIXCanvas::AttachChild(CUIXWidget* widget)
     m_slots.push_back(child);
     child->SetWidget(widget);
     return child;
+}
+
+bool CUIXCanvas::DetachChild(CUIXWidget* widget)
+{
+    for (auto it = m_slots.begin(); it != m_slots.end(); ++it)
+    {
+        if ((*it)->GetWidget() == widget)
+        {
+            xr_delete(*it);
+            m_slots.erase(it);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool CUIXCanvas::OnMouseMove(int dx, int dy)

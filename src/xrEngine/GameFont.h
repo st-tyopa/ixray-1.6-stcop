@@ -95,6 +95,8 @@ public:
 	CGameFont(const char* section, u32 flags = 0);
 	~CGameFont();
 
+	IFontRender* GetFontRender() const { return pFontRender; }
+
 	void  ReInit();
 	void  SetColor(u32 C) { dwCurrentColor = C; }
 	void  SetGradientColor(u32 C) { dwGradientColor = C; }

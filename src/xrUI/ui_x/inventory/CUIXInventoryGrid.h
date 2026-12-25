@@ -21,6 +21,7 @@ public:
     CUIXInventoryGrid* ui_x_cast_inventory_grid() override { return this; }
     // ----------------------------------------------------------------
     // --- Control ----------------------------------------------------
+    using inherited::Rebuild;
     void Draw() override;
     void Rebuild() override;
     bool PushItem(CInventoryItem* pInvItem);
